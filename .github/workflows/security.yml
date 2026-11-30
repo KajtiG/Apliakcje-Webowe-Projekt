@@ -33,7 +33,7 @@ jobs:
     name: Secrets (gitleaks)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
 
@@ -43,14 +43,14 @@ jobs:
             detect --source=/repo --config=/repo/.gitleaks.toml --redact -v \
             --report-format=sarif --report-path=/repo/gitleaks.sarif
 
-      - uses: github/codeql-action/upload-sarif@v3
+      - uses: github/codeql-action/upload-sarif@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6 # v3.39.5
         if: always()
         continue-on-error: true
         with:
           sarif_file: gitleaks.sarif
           category: gitleaks
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: report-gitleaks
@@ -67,7 +67,7 @@ jobs:
     env:
       RULES: --config p/django --config p/python --config p/owasp-top-ten --config p/dockerfile
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Semgrep – pełny raport
         run: semgrep scan $RULES --sarif --output semgrep.sarif || true
@@ -75,14 +75,14 @@ jobs:
       - name: Semgrep – bramka (wynik o wadze ERROR blokuje)
         run: semgrep scan $RULES --severity ERROR --error
 
-      - uses: github/codeql-action/upload-sarif@v3
+      - uses: github/codeql-action/upload-sarif@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6 # v3.39.5
         if: always()
         continue-on-error: true
         with:
           sarif_file: semgrep.sarif
           category: semgrep
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: report-semgrep
@@ -95,8 +95,8 @@ jobs:
     name: SAST (Bandit)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.13"
 
@@ -107,14 +107,14 @@ jobs:
           bandit -r . -x "$EXCL" -ll -ii -f sarif -o bandit.sarif --exit-zero
           bandit -r . -x "$EXCL" -ll -ii
 
-      - uses: github/codeql-action/upload-sarif@v3
+      - uses: github/codeql-action/upload-sarif@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6 # v3.39.5
         if: always()
         continue-on-error: true
         with:
           sarif_file: bandit.sarif
           category: bandit
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: report-bandit
@@ -127,7 +127,7 @@ jobs:
     name: SAST/SCA (Trivy)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Trivy – pełny raport
         run: |
@@ -139,14 +139,14 @@ jobs:
           docker run --rm -v "$PWD:/src" -v "$HOME/.cache/trivy:/root/.cache/trivy" "$TRIVY_IMAGE" \
             fs --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 /src
 
-      - uses: github/codeql-action/upload-sarif@v3
+      - uses: github/codeql-action/upload-sarif@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6 # v3.39.5
         if: always()
         continue-on-error: true
         with:
           sarif_file: trivy.sarif
           category: trivy-fs
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: report-trivy
@@ -160,7 +160,7 @@ jobs:
     name: SAST IaC (Checkov)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Checkov
         shell: bash
         run: |
@@ -169,7 +169,7 @@ jobs:
           docker run --rm -v "$PWD:/src" "$CHECKOV_IMAGE" \
             -d /src --framework dockerfile github_actions --compact --quiet \
             --skip-check CKV_DOCKER_2 | tee checkov.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: report-checkov
@@ -184,8 +184,9 @@ jobs:
     name: DAST (ZAP, Nikto, Wapiti)
     runs-on: ubuntu-latest
     needs: [secrets-scan, sast-semgrep, sast-bandit, sast-trivy, sast-checkov]
+    timeout-minutes: 30          # bezpiecznik: job nie może wisieć godzinami
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Build obrazu + Trivy skan obrazu (raport)
         run: |
@@ -218,12 +219,14 @@ jobs:
 
       - name: Nikto (raport)
         if: always()
+        timeout-minutes: 8
+        continue-on-error: true
         run: |
           git clone --depth 1 https://github.com/sullo/nikto /tmp/nikto
-          perl /tmp/nikto/program/nikto.pl -h "$APP_URL" -ask no -nointeractive \
+          timeout 360 perl /tmp/nikto/program/nikto.pl -h "$APP_URL" -ask no -nointeractive \
             -maxtime 300s -Format htm -o reports/nikto-report.html || true
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         if: always()
         with:
           python-version: "3.13"
@@ -231,9 +234,13 @@ jobs:
       # Aktywny fuzzing formularzy (rejestracja, logowanie, komentarze...): SQLi, XSS, ...
       - name: Wapiti (raport)
         if: always()
+        timeout-minutes: 10
+        continue-on-error: true
         run: |
           pip install wapiti3
-          wapiti -u "$APP_URL/" --flush-session --max-scan-time 300 \
+          # timeout = twardy limit (sam --max-scan-time nie zawsze przerywa trwający moduł)
+          timeout 420 wapiti -u "$APP_URL/" --flush-session \
+            --max-scan-time 300 --max-attack-time 60 \
             -f html -o reports/wapiti || true
 
       - name: Logi aplikacji
@@ -244,7 +251,7 @@ jobs:
         if: always()
         run: docker compose down -v
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: report-dast
