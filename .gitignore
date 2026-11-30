@@ -4,3 +4,11 @@ __pycache__/
 .env
 media/
 staticfiles/
+
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key

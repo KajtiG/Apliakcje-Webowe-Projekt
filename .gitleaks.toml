@@ -1,0 +1,20 @@
+# Konfiguracja gitleaks: domyślne reguły + świadome, opisane wyjątki.
+title = "gitleaks – kino"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Wartości lokalne/testowe, które nie są prawdziwymi sekretami"
+regexTarget = "line"
+regexes = [
+  # Hasła/klucze tylko do lokalnego docker compose, CI i testów (nie działają nigdzie poza tym)
+  '''test123''',
+  '''Test-pass-12345''',
+  '''(dev-only-insecure-key|local-compose-only-secret|ci-only-secret|build-only)''',
+
+  # Stary SECRET_KEY wygenerowany przez `django-admin startproject` (commit 6acabeb, 27.10.2026).
+  # WYCIEKŁ do historii -> uznany za skompromitowany i NIGDY nieużywany w produkcji.
+  # Produkcja bierze DJANGO_SECRET_KEY z Azure Key Vault (inna, losowa wartość).
+  '''django-insecure-\^\+%a_=ggcputr36s''',
+]

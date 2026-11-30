@@ -1,0 +1,258 @@
+# =============================================================================
+#  Security: Secrets + SAST + DAST
+#  - feature_test : push -> skany informacyjnie (nic nie blokują)
+#  - dev / main   : PR -> skany są "required status checks" (czerwony = brak merge)
+#  - deploy.yml   : wywołuje ten workflow (workflow_call) PRZED wdrożeniem na Azure
+# =============================================================================
+name: Security
+
+on:
+  push:
+    branches: [feature_test, dev]
+  pull_request:
+    branches: [dev, main]
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write   # wyniki SARIF -> zakładka Security -> Code scanning
+
+env:
+  APP_URL: "http://localhost:8000"
+  # Wersje narzędzi przypięte na sztywno (patrz: atak na trivy-action, marzec 2026)
+  TRIVY_IMAGE: "aquasec/trivy:0.69.3"
+  GITLEAKS_IMAGE: "ghcr.io/gitleaks/gitleaks:v8.24.2"
+  CHECKOV_IMAGE: "bridgecrew/checkov:3"
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # SECRETS – hasła/klucze/tokeny w kodzie i w CAŁEJ historii gita
+  # ---------------------------------------------------------------------------
+  secrets-scan:
+    name: Secrets (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - name: Gitleaks (konfiguracja + wyjątki w .gitleaks.toml)
+        run: |
+          docker run --rm -v "$PWD:/repo" "$GITLEAKS_IMAGE" \
+            detect --source=/repo --config=/repo/.gitleaks.toml --redact -v \
+            --report-format=sarif --report-path=/repo/gitleaks.sarif
+
+      - uses: github/codeql-action/upload-sarif@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6 # v3.39.5
+        if: always()
+        continue-on-error: true
+        with:
+          sarif_file: gitleaks.sarif
+          category: gitleaks
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: report-gitleaks
+          path: gitleaks.sarif
+
+  # ---------------------------------------------------------------------------
+  # SAST – Semgrep (reguły Django, Python, OWASP Top 10, Dockerfile)
+  # ---------------------------------------------------------------------------
+  sast-semgrep:
+    name: SAST (Semgrep)
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep
+    env:
+      RULES: --config p/django --config p/python --config p/owasp-top-ten --config p/dockerfile
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Semgrep – pełny raport
+        run: semgrep scan $RULES --sarif --output semgrep.sarif || true
+
+      - name: Semgrep – bramka (wynik o wadze ERROR blokuje)
+        run: semgrep scan $RULES --severity ERROR --error
+
+      - uses: github/codeql-action/upload-sarif@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6 # v3.39.5
+        if: always()
+        continue-on-error: true
+        with:
+          sarif_file: semgrep.sarif
+          category: semgrep
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: report-semgrep
+          path: semgrep.sarif
+
+  # ---------------------------------------------------------------------------
+  # SAST – Bandit (Python). Testy wyłączone – hasła testowe to nie podatność.
+  # ---------------------------------------------------------------------------
+  sast-bandit:
+    name: SAST (Bandit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.13"
+
+      - name: Bandit – raport + bramka (severity i confidence >= MEDIUM)
+        run: |
+          pip install "bandit[sarif]"
+          EXCL="./venv,./.venv,./kino/migrations,*/test_*.py,*/tests.py"
+          bandit -r . -x "$EXCL" -ll -ii -f sarif -o bandit.sarif --exit-zero
+          bandit -r . -x "$EXCL" -ll -ii
+
+      - uses: github/codeql-action/upload-sarif@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6 # v3.39.5
+        if: always()
+        continue-on-error: true
+        with:
+          sarif_file: bandit.sarif
+          category: bandit
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: report-bandit
+          path: bandit.sarif
+
+  # ---------------------------------------------------------------------------
+  # SAST/SCA – Trivy: podatne pakiety z requirements.txt, sekrety, Dockerfile
+  # ---------------------------------------------------------------------------
+  sast-trivy:
+    name: SAST/SCA (Trivy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Trivy – pełny raport
+        run: |
+          docker run --rm -v "$PWD:/src" -v "$HOME/.cache/trivy:/root/.cache/trivy" "$TRIVY_IMAGE" \
+            fs --scanners vuln,secret,misconfig --format sarif --output /src/trivy.sarif /src
+
+      - name: Trivy – bramka (HIGH/CRITICAL, dla których istnieje poprawka)
+        run: |
+          docker run --rm -v "$PWD:/src" -v "$HOME/.cache/trivy:/root/.cache/trivy" "$TRIVY_IMAGE" \
+            fs --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 /src
+
+      - uses: github/codeql-action/upload-sarif@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6 # v3.39.5
+        if: always()
+        continue-on-error: true
+        with:
+          sarif_file: trivy.sarif
+          category: trivy-fs
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: report-trivy
+          path: trivy.sarif
+
+  # ---------------------------------------------------------------------------
+  # SAST IaC – Checkov: Dockerfile + workflowy GitHub Actions
+  # (sekrety pomijamy – tym zajmuje się gitleaks)
+  # ---------------------------------------------------------------------------
+  sast-checkov:
+    name: SAST IaC (Checkov)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Checkov
+        shell: bash
+        run: |
+          set -o pipefail
+          # CKV_DOCKER_2 = brak HEALTHCHECK – Container Apps ma własne probe, więc świadomie pomijamy
+          docker run --rm -v "$PWD:/src" "$CHECKOV_IMAGE" \
+            -d /src --framework dockerfile github_actions --compact --quiet \
+            --skip-check CKV_DOCKER_2 | tee checkov.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: report-checkov
+          path: checkov.txt
+
+  # ---------------------------------------------------------------------------
+  # DAST – aplikacja uruchomiona przez docker compose (Django + Postgres,
+  # DEBUG=0, gunicorn – jak w produkcji) i atakowana z zewnątrz.
+  # Startuje dopiero, gdy Secrets + SAST są zielone.
+  # ---------------------------------------------------------------------------
+  dast:
+    name: DAST (ZAP, Nikto, Wapiti)
+    runs-on: ubuntu-latest
+    needs: [secrets-scan, sast-semgrep, sast-bandit, sast-trivy, sast-checkov]
+    timeout-minutes: 30          # bezpiecznik: job nie może wisieć godzinami
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Build obrazu + Trivy skan obrazu (raport)
+        run: |
+          docker build -t kino:ci .
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" \
+            image --severity HIGH,CRITICAL --ignore-unfixed kino:ci
+
+      - name: Start aplikacji (docker compose) + dane testowe
+        run: |
+          docker compose up -d --build
+          for i in $(seq 1 40); do
+            curl -fs -o /dev/null "$APP_URL/healthz/" && break
+            sleep 3
+          done
+          curl -fs -o /dev/null "$APP_URL/healthz/" || { docker compose logs web; exit 1; }
+          # Więcej stron (filmy, seanse) = więcej do przeskanowania
+          docker compose exec -T web python manage.py seed || true
+
+      - name: Katalog raportów
+        run: |
+          mkdir -p reports && cp .zap/rules.tsv reports/ && chmod -R 777 reports
+
+      # Pasywny skan: pająk + analiza odpowiedzi. FAIL w .zap/rules.tsv blokuje.
+      - name: OWASP ZAP – baseline (bramka)
+        run: |
+          docker run --rm --network host -v "$PWD/reports:/zap/wrk:rw" \
+            ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t "$APP_URL" -c rules.tsv \
+            -r zap-report.html -J zap-report.json -I
+
+      - name: Nikto (raport)
+        if: always()
+        timeout-minutes: 8
+        continue-on-error: true
+        run: |
+          git clone --depth 1 https://github.com/sullo/nikto /tmp/nikto
+          timeout 360 perl /tmp/nikto/program/nikto.pl -h "$APP_URL" -ask no -nointeractive \
+            -maxtime 300s -Format htm -o reports/nikto-report.html || true
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        if: always()
+        with:
+          python-version: "3.13"
+
+      # Aktywny fuzzing formularzy (rejestracja, logowanie, komentarze...): SQLi, XSS, ...
+      - name: Wapiti (raport)
+        if: always()
+        timeout-minutes: 10
+        continue-on-error: true
+        run: |
+          pip install wapiti3
+          # timeout = twardy limit (sam --max-scan-time nie zawsze przerywa trwający moduł)
+          timeout 420 wapiti -u "$APP_URL/" --flush-session \
+            --max-scan-time 300 --max-attack-time 60 \
+            -f html -o reports/wapiti || true
+
+      - name: Logi aplikacji
+        if: always()
+        run: docker compose logs web --tail 200 || true
+
+      - name: Sprzątanie
+        if: always()
+        run: docker compose down -v
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: report-dast
+          path: reports/
