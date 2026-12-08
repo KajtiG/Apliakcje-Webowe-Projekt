@@ -41,6 +41,16 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - run: python manage.py check
+      - name: Kontrola konfiguracji produkcyjnej (check --deploy)
+        env:
+          DJANGO_DEBUG: "0"
+          DJANGO_SECRET_KEY: ci-only-secret-ci-only-secret-ci-only-secret-0123456789abcdef
+          DJANGO_ALLOWED_HOSTS: kino.example.com
+          DJANGO_SECURE_COOKIES: "1"
+          DJANGO_BEHIND_PROXY: "1"
+        run: python manage.py check --deploy --tag security --fail-level WARNING   # bez testu poczty (konfiguruje ją zespół)
+      - name: Audyt zależności (znane podatności)
+        run: pip install pip-audit && pip-audit -r requirements.txt
       - run: python manage.py makemigrations --check --dry-run
       - run: python manage.py collectstatic --noinput
       - run: python manage.py test -v 2

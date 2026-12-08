@@ -5,7 +5,7 @@ from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
-from kino.models import Comment, Movie, Rating, Reservation, Screening
+from kino.models import Comment, Hall, Movie, Rating, Reservation, Screening
 
 # Do test: media i static zapisywane lokalnie
 TEST_STORAGES = {
@@ -20,19 +20,17 @@ class BaseTest(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.movie = Movie.objects.create(title="Matrix", description="Opis", year=1999, duration=136)
+        cls.hall1 = Hall.objects.create(name="Sala 1", seat_rows=5, seat_cols=5)
+        cls.hall2 = Hall.objects.create(name="Sala 2", seat_rows=5, seat_cols=5)
         cls.screening = Screening.objects.create(
             movie=cls.movie,
             starts_at=timezone.now() + timedelta(days=2),
-            hall="Sala 1",
-            seat_rows=5,
-            seat_cols=5,
+            hall=cls.hall1,
         )
         cls.past_screening = Screening.objects.create(
             movie=cls.movie,
             starts_at=timezone.now() - timedelta(days=1),
-            hall="Sala 2",
-            seat_rows=5,
-            seat_cols=5,
+            hall=cls.hall2,
         )
         cls.anna = User.objects.create_user("anna", "anna@example.com", PASSWORD)
         cls.bob = User.objects.create_user("bob", "bob@example.com", PASSWORD)
@@ -217,8 +215,8 @@ class CommentTests(BaseTest):
 
     def test_administrator_moze_usunac_cudzy_komentarz(self):
         c = Comment.objects.create(movie=self.movie, user=self.anna, body="x")
-        staff = User.objects.create_user("moderator", "m@example.com", PASSWORD, is_staff=True)
-        self.login(staff)
+        admin = User.objects.create_superuser("administrator", "m@example.com", PASSWORD)
+        self.login(admin)
         self.client.post(f"/comment/{c.id}/delete/")
         self.assertFalse(Comment.objects.filter(id=c.id).exists())
 

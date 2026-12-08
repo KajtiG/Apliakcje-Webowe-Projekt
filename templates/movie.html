@@ -62,12 +62,12 @@
         <p><strong>{{ comment.user.username }}</strong> napisał:</p>
         <p>{{ comment.body }}</p>
         {% if comment.image %}
-            <img src="{% url 'comment_image' comment.id %}" alt="Obrazek do komentarza" style="max-width: 300px; display: block; margin-top: 10px;">
+            <img src="{% url 'comment_image' comment.id %}" alt="Obrazek do komentarza" class="comment-img">
         {% endif %}
-        {% if request.user == comment.user or request.user.is_staff %}
-          <form action="{% url 'delete_comment' comment.id %}" method="POST" style="margin-top: 10px;">
+        {% if request.user == comment.user or perms.kino.delete_comment %}
+          <form action="{% url 'delete_comment' comment.id %}" method="POST" class="comment-actions">
             {% csrf_token %}
-            <button type="submit" class="btn btn-danger" onclick="return confirm('Na pewno chcesz usunąć ten komentarz?');">Usuń komentarz</button>
+            <button type="submit" class="btn btn-danger" data-confirm="Na pewno chcesz usunąć ten komentarz?">Usuń komentarz</button>
           </form>
         {% endif %}
     </div>
