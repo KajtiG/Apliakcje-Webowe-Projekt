@@ -4,8 +4,12 @@ from . import views
 urlpatterns = [
     path('', views.index, name='index'),
     path('register/', views.register_view, name='register'),
-    path('login/', views.login_view, name='login'),
-    path('logout/', views.logout_view, name='logout'),
+    # Logowanie i wylogowanie pod /accounts/ (tak jak oczekuje LOGIN_URL i reverse('login'))
+    path('accounts/login/', views.login_view, name='login'),
+    path('accounts/logout/', views.logout_view, name='logout'),
+    path('accounts/sessions/', views.my_sessions, name='my_sessions'),
+    path('accounts/sessions/<int:pk>/revoke/', views.revoke_session, name='revoke_session'),
+    path('accounts/sessions/revoke-others/', views.revoke_other_sessions, name='revoke_other_sessions'),
     path('movie/<int:movie_id>/', views.movie_detail, name='movie'),
     path('movie/<int:movie_id>/rate/', views.rate_movie, name='rate'),
     path('movie/<int:movie_id>/comment/', views.add_comment, name='add_comment'),

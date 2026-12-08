@@ -4,9 +4,9 @@
 <h1>Rejestracja</h1>
 <form method="post" class="auth">
   {% csrf_token %}
-  <label>Login (min. 3 znaki) <input name="username" required minlength="3" autofocus></label>
-  <label>E-mail <input type="email" name="email" required></label>
-  <label>Hasło (min. 8 znaków) <input type="password" name="password" required minlength="8"></label>
+  <label>Login (3–150 znaków: litery, cyfry, @ . + - _) <input name="username" required minlength="3" maxlength="150" autocomplete="username" autofocus></label>
+  <label>E-mail <input type="email" name="email" required maxlength="254" autocomplete="email"></label>
+  <label>Hasło (min. 10 znaków) <input type="password" name="password" required minlength="10" maxlength="128" autocomplete="new-password"></label>
   <button class="btn" type="submit">Utwórz konto</button>
 </form>
 <p class="meta">Masz już konto? <a href="{% url 'login' %}">Zaloguj się</a>.</p>

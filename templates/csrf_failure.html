@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Błąd weryfikacji formularza{% endblock %}
+{% block content %}
+<h1>Nie można przetworzyć formularza</h1>
+<p>Formularz wygasł lub nie przeszedł weryfikacji bezpieczeństwa (token CSRF). Wróć do poprzedniej strony, odśwież ją i spróbuj ponownie.</p>
+<p class="meta"><a href="{% url 'index' %}">Wróć do repertuaru</a></p>
+{% endblock %}

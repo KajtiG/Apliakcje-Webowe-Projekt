@@ -7,10 +7,13 @@ useDefault = true
 [allowlist]
 description = "Wartości lokalne/testowe, które nie są prawdziwymi sekretami"
 regexTarget = "line"
+# Celowo podatny plik demonstracyjny (vulnerable_example.py) z fałszywym kluczem, usunięty z gałęzi głównych.
+commits = ["3d32df7430e4a2d82514abc5c83cfe6e489eff8d"]
 regexes = [
   # Hasła/klucze tylko do lokalnego docker compose, CI i testów (nie działają nigdzie poza tym)
   '''test123''',
   '''Test-pass-12345''',
+  '''Zupelnie-Nowe-Haslo-77''',
   '''(dev-only-insecure-key|local-compose-only-secret|ci-only-secret|build-only)''',
 
   # Stary SECRET_KEY wygenerowany przez `django-admin startproject` (commit 6acabeb, 27.10.2026).
