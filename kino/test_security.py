@@ -471,6 +471,7 @@ class LoginTests(SecBase):
         self.assertEqual(r.status_code, 302)
         self.assertEqual(r["Location"], "/")            # prawowity użytkownik loguje się normalnie
 
+    @override_settings(BEHIND_PROXY=False)
     def test_ip_klienta_nie_zalezy_od_podrobionego_naglowka_bez_proxy(self):
         req = RequestFactory().get("/", HTTP_X_FORWARDED_FOR="1.2.3.4", REMOTE_ADDR="9.9.9.9")
         self.assertEqual(client_ip(req), "9.9.9.9")
