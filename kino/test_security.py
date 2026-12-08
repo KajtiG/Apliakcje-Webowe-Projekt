@@ -27,6 +27,8 @@ from kino.models import Comment, Hall, Movie, Rating, Reservation, Screening, Th
 from kino.test_app import PASSWORD, TEST_STORAGES
 from kino.utils import client_ip, throttle_allow
 
+NEW_PASSWORD = PASSWORD + "-nowe"
+
 
 def png_bytes(size=(20, 20), fmt="PNG", exif=None):
     buf = io.BytesIO()
@@ -307,7 +309,7 @@ class SessionTests(SecBase):
         a = self.login_client()
         b = self.login_client()
         r = b.post("/accounts/password_change/", {
-            "old_password": PASSWORD, "new_password1": "Zupelnie-Nowe-Haslo-77", "new_password2": "Zupelnie-Nowe-Haslo-77"})
+            "old_password": PASSWORD, "new_password1": NEW_PASSWORD, "new_password2": NEW_PASSWORD})
         self.assertEqual(r.status_code, 302)
         self.assertNotIn("_auth_user_id", a.session)
         self.assertEqual(b.get("/my/").status_code, 200)
@@ -357,7 +359,7 @@ class PasswordResetTests(SecBase):
         url = self.link_for(self.anna)
         r = self.client.get(url)
         set_url = r["Location"]
-        r = self.client.post(set_url, {"new_password1": "Zupelnie-Nowe-Haslo-77", "new_password2": "Zupelnie-Nowe-Haslo-77"})
+        r = self.client.post(set_url, {"new_password1": NEW_PASSWORD, "new_password2": NEW_PASSWORD})
         self.assertEqual(r.status_code, 302)
         self.assertNotIn("_auth_user_id", victim_session.session)      # stara sesja zakończona
         self.assertFalse(UserSession.objects.filter(user=self.anna).exists())
@@ -698,7 +700,7 @@ class EmployeeAdminTests(SecBase):
 
     def payload(self, **over):
         data = {"username": "nowy_prac", "email": "nowy@kino.pl", "usable_password": "true",
-                "password1": "Zupelnie-Nowe-Haslo-77", "password2": "Zupelnie-Nowe-Haslo-77"}
+                "password1": NEW_PASSWORD, "password2": NEW_PASSWORD}
         data.update(over)
         return data
 
@@ -714,7 +716,7 @@ class EmployeeAdminTests(SecBase):
         self.assertTrue(u.has_perm("kino.add_hall"))
         self.assertTrue(u.has_perm("kino.delete_comment"))
         self.assertFalse(u.has_perm("auth.change_user"))
-        self.assertTrue(self.login_client("nowy_prac", "Zupelnie-Nowe-Haslo-77").get("/admin/").status_code == 200)
+        self.assertTrue(self.login_client("nowy_prac", NEW_PASSWORD).get("/admin/").status_code == 200)
 
     def test_nie_da_sie_nadac_uprawnien_administratora_przez_formularz(self):
         c = self.login_client("szef")
