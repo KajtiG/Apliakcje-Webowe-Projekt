@@ -5,7 +5,7 @@ from django.contrib.auth.models import User
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
-from kino.models import Movie, Screening, Reservation, Rating, Comment
+from kino.models import Movie, Hall, Screening, Reservation, Rating, Comment
 
 MOVIES = [
     ("Incepcja", 2010, 148, "Złodziej wykradający sekrety z ludzkich snów dostaje zadanie wszczepienia myśli do umysłu biznesmena."),
@@ -55,11 +55,10 @@ class Command(BaseCommand):
                 if (d + i) % 2:          
                     h, mi = HOURS[(d + i) % len(HOURS)]
                     starts = (base + timedelta(days=d)).replace(hour=h, minute=mi)
-                    hall, rows, cols = HALLS[(d + i) % len(HALLS)]
-                    Screening.objects.create(
-                        movie=m, starts_at=starts, hall=hall,
-                        seat_rows=rows, seat_cols=cols,
-                    )
+                    hall_name, rows, cols = HALLS[(d + i) % len(HALLS)]
+                    hall, _ = Hall.objects.get_or_create(
+                        name=hall_name, defaults={"seat_rows": rows, "seat_cols": cols})
+                    Screening.objects.create(movie=m, starts_at=starts, hall=hall)
                     created += 1
 
         # Użytkownicy demo, oceny, komentarze

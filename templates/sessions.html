@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Moje sesje{% endblock %}
+{% block content %}
+<h1>Moje sesje</h1>
+<p class="meta">Urządzenia, na których jesteś zalogowany. Sesja wygasa po {{ idle_minutes }} min bezczynności. Jeśli którejś nie rozpoznajesz, zakończ ją i zmień hasło.</p>
+<table>
+  <thead><tr><th>Urządzenie</th><th>Adres IP</th><th>Zalogowano</th><th>Ostatnia aktywność</th><th></th></tr></thead>
+  <tbody>
+  {% for item in sessions %}
+    <tr>
+      <td>{{ item.obj.user_agent|default:"nieznane"|truncatechars:60 }}</td>
+      <td>{{ item.obj.ip|default:"?" }}</td>
+      <td>{{ item.obj.created_at }}</td>
+      <td>{{ item.obj.last_activity }}</td>
+      <td>
+        {% if item.current %}
+          <span class="meta">to urządzenie</span>
+        {% else %}
+          <form method="post" action="{% url 'revoke_session' pk=item.obj.pk %}" class="inline">
+            {% csrf_token %}
+            <button class="link danger" type="submit">zakończ</button>
+          </form>
+        {% endif %}
+      </td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="5" class="meta">Brak aktywnych sesji.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<form method="post" action="{% url 'revoke_other_sessions' %}" class="actions-row">
+  {% csrf_token %}
+  <button class="btn btn-danger" type="submit">Wyloguj ze wszystkich innych urządzeń</button>
+  <a class="btn btn-primary" href="{% url 'password_change' %}">Zmień hasło</a>
+</form>
+{% endblock %}
