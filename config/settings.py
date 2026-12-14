@@ -34,7 +34,7 @@ CSRF_TRUSTED_ORIGINS = env_list("DJANGO_CSRF_TRUSTED_ORIGINS", "" if DEBUG else 
 # Za Application Gateway (TLS kończy się na bramie)
 BEHIND_PROXY = os.environ.get("DJANGO_BEHIND_PROXY", "0" if DEBUG else "1") == "1"
 if BEHIND_PROXY:
-    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_SCHEME", "https")
     USE_X_FORWARDED_HOST = True  # wymaga reguły rewrite X-Forwarded-Host na bramie
 
 # Adres panelu admina (na produkcji ustaw własny, np. "panel-x7k2/"; musi kończyć się "/")
