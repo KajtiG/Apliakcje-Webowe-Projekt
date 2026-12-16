@@ -253,6 +253,25 @@ class SessionTests(SecBase):
         self.assertEqual(c.get("/accounts/logout/").status_code, 405)
         self.assertIn("_auth_user_id", c.session)
 
+    def test_dezaktywacja_konta_konczy_aktywna_sesje(self):
+        c = self.login_client()
+        self.assertEqual(c.get("/my/").status_code, 200)
+        self.anna.is_active = False
+        self.anna.save()
+        r = c.get("/my/")
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(r["Location"].startswith("/accounts/login/"))
+        c.post(f"/movie/{self.movie.id}/rate/", {"stars": 5})
+        self.assertFalse(Rating.objects.filter(user=self.anna).exists())
+
+    def test_usuniecie_konta_konczy_aktywna_sesje(self):
+        c = self.login_client()
+        self.assertEqual(c.get("/my/").status_code, 200)
+        self.anna.delete()
+        r = c.get("/my/")
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(r["Location"].startswith("/accounts/login/"))
+
     def test_limit_absolutny_sesji_wylogowuje(self):
         c = self.login_client()
         session = c.session
