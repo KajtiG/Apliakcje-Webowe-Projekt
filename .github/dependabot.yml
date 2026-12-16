@@ -13,6 +13,8 @@ updates:
       day: "monday"
       time: "06:00"
       timezone: "Europe/Warsaw"
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     groups:
       python-minor-patch:            # drobne aktualizacje w jednym PR-ze tygodniowo
@@ -29,6 +31,8 @@ updates:
       day: "monday"
       time: "06:00"
       timezone: "Europe/Warsaw"
+    cooldown:
+      default-days: 7
     ignore:
       # Zmiana wersji Pythona (np. 3.13 -> 3.14) to świadoma decyzja zespołu, nie automat.
       - dependency-name: "python"
@@ -45,6 +49,8 @@ updates:
       day: "monday"
       time: "06:00"
       timezone: "Europe/Warsaw"
+    cooldown:
+      default-days: 7
     ignore:
       # Nowa główna wersja PostgreSQL wymaga migracji danych - aktualizujemy ręcznie.
       - dependency-name: "postgres"
@@ -61,6 +67,8 @@ updates:
       day: "monday"
       time: "06:00"
       timezone: "Europe/Warsaw"
+    cooldown:
+      default-days: 7
     groups:
       github-actions:
         patterns: ["*"]
