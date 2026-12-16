@@ -6,7 +6,7 @@
 <form method="post" class="auth">
   {% csrf_token %}
   <label>Login <input name="username" required maxlength="150" autocomplete="username" autofocus></label>
-  <label>Hasło <input type="password" name="password" required maxlength="128" autocomplete="current-password"></label>
+  <label>Hasło <input type="password" name="password" required autocomplete="current-password"></label>
   <button class="btn" type="submit">Zaloguj</button>
 </form>
 <p class="meta">Nie masz konta? <a href="{% url 'register' %}">Zarejestruj się</a>.</p>

@@ -16,7 +16,9 @@ class RegisterForm(forms.Form):
                                error_messages={"min_length": "Login min. 3 znaki."})
     email = forms.EmailField(max_length=254,
                              error_messages={"invalid": "Podaj poprawny adres e-mail."})
-    password = forms.CharField(max_length=128, strip=False)
+    # Limit długości sprawdza MaximumLengthValidator w validate_password (wspólny dla
+    # rejestracji, zmiany i resetu hasła), więc pole nie ma własnego max_length.
+    password = forms.CharField(strip=False)
 
     def clean_username(self):
         username = self.cleaned_data["username"]

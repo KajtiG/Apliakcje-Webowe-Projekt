@@ -134,7 +134,15 @@ def login_view(request):
 
     if request.method == 'POST':
         username = request.POST.get('username', '').strip()[:150]
-        password = request.POST.get('password', '')[:128]
+        password = request.POST.get('password', '')
+        # Hasła nie obcinamy (ASVS V6.2.8). Dłuższego niż limit nie da się ustawić
+        # (MaximumLengthValidator), więc odrzucamy je od razu, bez kosztownego haszowania.
+        if len(password) > settings.PASSWORD_MAX_LENGTH:
+            security_log.warning("login rejected: password too long user=%r ip=%s",
+                                 username, client_ip(request))
+            messages.error(request, f"Hasło może mieć maksymalnie {settings.PASSWORD_MAX_LENGTH} znaków.")
+            return render(request, 'registration/login.html', status=400)
+
         user = authenticate(request, username=username, password=password)
 
         if user is not None:

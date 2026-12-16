@@ -166,10 +166,16 @@ DATABASES = {
     }
 }
 
+# Maksymalna długość hasła: jeden limit dla rejestracji, zmiany, resetu i logowania.
+# Za długie hasło jest odrzucane z komunikatem, nigdy obcinane (OWASP ASVS 5.0 V6.2.8).
+PASSWORD_MAX_LENGTH = 128
+
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
     {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
      'OPTIONS': {'min_length': 10}},
+    {'NAME': 'kino.validators.MaximumLengthValidator',
+     'OPTIONS': {'max_length': PASSWORD_MAX_LENGTH}},
     {'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator'},
     {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
 ]
