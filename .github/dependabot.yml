@@ -1,0 +1,68 @@
+# Dependabot: cotygodniowe PR-y z aktualizacjami zależności (OWASP ASVS 5.0 V15.2.1).
+# Terminy wdrażania poprawek bezpieczeństwa opisuje SECURITY.md.
+version: 2
+
+updates:
+  # Python: requirements.in -> requirements.txt (pip-compile z hashami).
+  # Dependabot rozpoznaje pip-compile po pliku requirements.in i nagłówku requirements.txt.
+  - package-ecosystem: "pip"
+    directory: "/"
+    target-branch: "dev"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Europe/Warsaw"
+    open-pull-requests-limit: 5
+    groups:
+      python-minor-patch:            # drobne aktualizacje w jednym PR-ze tygodniowo
+        update-types: ["minor", "patch"]
+    commit-message:
+      prefix: "deps(pip)"
+
+  # Obraz bazowy aplikacji w Dockerfile (python:3.13-slim).
+  - package-ecosystem: "docker"
+    directory: "/"
+    target-branch: "dev"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Europe/Warsaw"
+    ignore:
+      # Zmiana wersji Pythona (np. 3.13 -> 3.14) to świadoma decyzja zespołu, nie automat.
+      - dependency-name: "python"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+    commit-message:
+      prefix: "deps(docker)"
+
+  # Obrazy w docker-compose.yml (postgres:16 do testów lokalnych i DAST w CI).
+  - package-ecosystem: "docker-compose"
+    directory: "/"
+    target-branch: "dev"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Europe/Warsaw"
+    ignore:
+      # Nowa główna wersja PostgreSQL wymaga migracji danych - aktualizujemy ręcznie.
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
+    commit-message:
+      prefix: "deps(compose)"
+
+  # Akcje w .github/workflows (aktualizuje też akcje przypięte do SHA).
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    target-branch: "dev"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Europe/Warsaw"
+    groups:
+      github-actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "deps(actions)"
