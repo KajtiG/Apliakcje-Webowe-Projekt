@@ -157,12 +157,7 @@ def login_view(request):
 def logout_view(request):
     logger.info("logout user=%r", request.user.get_username())
     logout(request)
-    response = redirect('index')
-    # ASVS 5.0 V14.3.1: po wylogowaniu przeglądarka czyści dane tej witryny - pamięć podręczną
-    # (strony z danymi użytkownika), ciasteczka (sesja, CSRF) i magazyny (localStorage itp.).
-    # Działa tylko w bezpiecznym kontekście (HTTPS lub localhost); starsze przeglądarki go ignorują.
-    response["Clear-Site-Data"] = '"cache", "cookies", "storage"'
-    return response
+    return redirect('index')
 
 @login_required
 @require_POST
