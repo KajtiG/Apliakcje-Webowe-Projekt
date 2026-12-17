@@ -1,0 +1,17 @@
+# Zależności bezpośrednie aplikacji (edytuj TEN plik, nie requirements.txt).
+# requirements.txt z przypiętymi wersjami i hashami generuje pip-compile:
+#   pip-compile --generate-hashes --allow-unsafe requirements.in
+Django==6.1.4
+django-auditlog==3.4.1
+django-axes==9.0.0
+pillow==13.0.0
+psycopg2-binary==2.9.13
+python-dateutil==4.0.0
+tzdata==2026.5
+
+# Kontener / Azure
+django-storages[azure]>=1.14.6
+azure-identity>=1.19.0
+azure-monitor-opentelemetry>=1.6.0
+gunicorn>=23.0.0
+whitenoise>=6.9.0

@@ -1,8 +1,10 @@
+import os
 import random
 from datetime import timedelta
 
+from django.conf import settings
 from django.contrib.auth.models import User
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
 from kino.models import Movie, Hall, Screening, Reservation, Rating, Comment
@@ -23,6 +25,26 @@ HALLS = [("Sala 1", 6, 8), ("Sala 2", 8, 10), ("Sala 3", 5, 6)]
 HOURS = [(16, 0), (19, 0), (21, 30)]
 
 
+def production_reason():
+    """Powód, dla którego uznajemy środowisko za produkcyjne (albo None).
+
+    Komenda tworzy konta demo1-demo3 ze słabym, jawnym hasłem, więc na produkcji jest
+    zablokowana bez możliwości obejścia (OWASP ASVS 5.0 V6.3.2: brak domyślnych kont).
+    Sprawdzamy dwa niezależne sygnały:
+    - CONTAINER_APP_NAME - zmienną, którą Azure Container Apps ustawia w każdym kontenerze,
+    - adres bazy w Azure Database for PostgreSQL (np. ktoś odpala seed lokalnie,
+      ale z DB_HOST wskazującym na bazę produkcyjną).
+    DEBUG celowo nie jest sygnałem: docker compose i CI też działają z DEBUG=0.
+    """
+    app = os.environ.get("CONTAINER_APP_NAME")
+    if app:
+        return f"kod działa w Azure Container Apps ({app})"
+    host = (settings.DATABASES["default"].get("HOST") or "").lower()
+    if host.endswith(".postgres.database.azure.com"):
+        return f"baza danych to Azure Database for PostgreSQL ({host})"
+    return None
+
+
 class Command(BaseCommand):
     help = "Wypełnia bazę przykładowymi filmami, seansami, ocenami i komentarzami."
 
@@ -31,6 +53,13 @@ class Command(BaseCommand):
                             help="Najpierw usuń wszystkie filmy, seanse, rezerwacje, oceny i komentarze.")
 
     def handle(self, *args, **opts):
+        reason = production_reason()
+        if reason:
+            raise CommandError(
+                f"Odmowa: {reason}. Komenda seed tworzy konta demo (demo1-demo3, hasło demo1234) "
+                "i nie może być uruchamiana na produkcji."
+            )
+
         if opts["reset"]:
             for model in (Reservation, Comment, Rating, Screening, Movie):
                 model.objects.all().delete()

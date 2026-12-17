@@ -134,7 +134,15 @@ def login_view(request):
 
     if request.method == 'POST':
         username = request.POST.get('username', '').strip()[:150]
-        password = request.POST.get('password', '')[:128]
+        password = request.POST.get('password', '')
+        # Hasła nie obcinamy (ASVS V6.2.8). Dłuższego niż limit nie da się ustawić
+        # (MaximumLengthValidator), więc odrzucamy je od razu, bez kosztownego haszowania.
+        if len(password) > settings.PASSWORD_MAX_LENGTH:
+            security_log.warning("login rejected: password too long user=%r ip=%s",
+                                 username, client_ip(request))
+            messages.error(request, f"Hasło może mieć maksymalnie {settings.PASSWORD_MAX_LENGTH} znaków.")
+            return render(request, 'registration/login.html', status=400)
+
         user = authenticate(request, username=username, password=password)
 
         if user is not None:
@@ -149,7 +157,12 @@ def login_view(request):
 def logout_view(request):
     logger.info("logout user=%r", request.user.get_username())
     logout(request)
-    return redirect('index')
+    response = redirect('index')
+    # ASVS 5.0 V14.3.1: po wylogowaniu przeglądarka czyści dane tej witryny - pamięć podręczną
+    # (strony z danymi użytkownika), ciasteczka (sesja, CSRF) i magazyny (localStorage itp.).
+    # Działa tylko w bezpiecznym kontekście (HTTPS lub localhost); starsze przeglądarki go ignorują.
+    response["Clear-Site-Data"] = '"cache", "cookies", "storage"'
+    return response
 
 @login_required
 @require_POST
@@ -323,7 +336,9 @@ def csrf_failure(request, reason=""):
 
 def healthz(request):
     """Probe dla Application Gateway i Container Apps - bez dotykania bazy."""
-    return HttpResponse("ok", content_type="text/plain")
+    # ASVS 5.0 V4.1.1: każda odpowiedź z treścią podaje Content-Type z kodowaniem znaków.
+    # Przy jawnym content_type Django nie dopisuje charset, więc podajemy go sami.
+    return HttpResponse("ok", content_type="text/plain; charset=utf-8")
 
 
 def comment_image(request, comment_id):

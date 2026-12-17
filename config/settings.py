@@ -34,7 +34,7 @@ CSRF_TRUSTED_ORIGINS = env_list("DJANGO_CSRF_TRUSTED_ORIGINS", "" if DEBUG else 
 # Za Application Gateway (TLS kończy się na bramie)
 BEHIND_PROXY = os.environ.get("DJANGO_BEHIND_PROXY", "0" if DEBUG else "1") == "1"
 if BEHIND_PROXY:
-    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_SCHEME", "https")
     USE_X_FORWARDED_HOST = True  # wymaga reguły rewrite X-Forwarded-Host na bramie
 
 # Adres panelu admina (na produkcji ustaw własny, np. "panel-x7k2/"; musi kończyć się "/")
@@ -166,10 +166,16 @@ DATABASES = {
     }
 }
 
+# Maksymalna długość hasła: jeden limit dla rejestracji, zmiany, resetu i logowania.
+# Za długie hasło jest odrzucane z komunikatem, nigdy obcinane (OWASP ASVS 5.0 V6.2.8).
+PASSWORD_MAX_LENGTH = 128
+
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
     {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
      'OPTIONS': {'min_length': 10}},
+    {'NAME': 'kino.validators.MaximumLengthValidator',
+     'OPTIONS': {'max_length': PASSWORD_MAX_LENGTH}},
     {'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator'},
     {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
 ]
@@ -221,11 +227,27 @@ STORAGES = {
 }
 
 # --- E-mail ----------------------------------------------------------------
-MAILERS = {
-    "default": {
-        "BACKEND": "django.core.mail.backends.console.EmailBackend",
+# --- E-mail ----------------------------------------------------------------
+# W Azure: EMAIL_HOST=smtp.gmail.com (+ EMAIL_HOST_USER, EMAIL_HOST_PASSWORD z sekretu).
+# Bez EMAIL_HOST maile trafiają na konsolę (lokalnie i w testach).
+if os.environ.get("EMAIL_HOST"):
+    MAILERS = {
+        "default": {
+            "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+            "OPTIONS": {
+                "host": os.environ["EMAIL_HOST"],
+                "port": int(os.environ.get("EMAIL_PORT", "587")),
+                "username": os.environ.get("EMAIL_HOST_USER", ""),
+                "password": os.environ.get("EMAIL_HOST_PASSWORD", ""),
+                "use_tls": True,
+                "timeout": 10,
+            },
+        }
     }
-}
+else:
+    MAILERS = {"default": {"BACKEND": "django.core.mail.backends.console.EmailBackend"}}
+
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "noreply@absolutecinema.cloud")
 
 # --- Logowanie / axes ------------------------------------------------------
 AUTHENTICATION_BACKENDS = [
