@@ -5,7 +5,7 @@ django-axes==9.0.0
 pillow==13.0.0
 psycopg2-binary==2.9.13
 python-dateutil==4.0.0
-sqlparse==0.6.0
+sqlparse==0.6.1
 tzdata==2026.5
 # --- dodane pod kontener / Azure (po pierwszym udanym buildzie przypnij wersje: pip freeze) ---
 django-storages[azure]>=1.14.6
